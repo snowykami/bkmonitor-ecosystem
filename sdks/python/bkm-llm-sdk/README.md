@@ -156,3 +156,5 @@ def handle_request(raw: str) -> str:
 
 - [扩展配置](docs/configuration.md)：`init()` 常用可选参数、异步/流式会话透传、全部装饰器说明与运行注意事项。
 - [各产品接入示例](examples/README.md)：`8` 个可运行的多轮工具调用示例。
+
+<!-- release-drafter test -->
