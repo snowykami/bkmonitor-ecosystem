@@ -34,14 +34,13 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from . import decorators as _decorators
 from ._context import trace_context
 from ._exporters import (
-    BatchLogRecordProcessor,
-    LoggerProvider,
     _build_otlp_exporter,
     _build_otlp_log_exporter,
     _build_otlp_metric_exporter,
     _clean_str,
 )
-from ._exporters import otel_logs as _logs
+from ._otel_logs import BatchLogRecordProcessor, LoggerProvider
+from ._otel_logs import otel_logs as _logs
 from .decorators._state import _CONTEXT_ATTRIBUTES_KEY
 from .normalizer import BkGenAiSpanExporter
 
@@ -112,6 +111,9 @@ class _ContextAttributesSpanProcessor(SpanProcessor):
                     span.set_attribute(key, value)
         except Exception as exc:
             logger.debug("ContextAttributesSpanProcessor.on_start failed open: %s", exc)
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
 
 
 def _apply_adk_capture_policy(capture_content: bool) -> None:
@@ -567,11 +569,11 @@ def init(
 def force_flush(timeout_millis: int = 30000) -> bool:
     """Flush buffered spans, logs, and metrics without shutting down providers."""
     with _INIT_LOCK:
-        tp, tp_owned, procs = _TRACER_PROVIDER, _TRACER_OWNED, list(_ATTACHED_PROCESSORS)
+        tp, procs = _TRACER_PROVIDER, list(_ATTACHED_PROCESSORS)
         mp, lp = _METER_PROVIDER, _LOGGER_PROVIDER
 
     ok = True
-    targets: list[Any] = ([tp] if tp_owned else procs) if tp is not None else []
+    targets: list[Any] = list(procs) if tp is not None else []
     for extra in (lp, mp):
         if extra is not None:
             targets.append(extra)

@@ -15,7 +15,7 @@ from opentelemetry import metrics, trace
 
 import bkm_llm_sdk
 from bkm_llm_sdk import sdk as sdk_mod
-from bkm_llm_sdk._exporters import otel_logs as _logs
+from bkm_llm_sdk._otel_logs import otel_logs as _logs
 
 
 @pytest.fixture(autouse=True)

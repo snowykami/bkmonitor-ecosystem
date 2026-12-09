@@ -30,7 +30,7 @@ from opentelemetry.util.genai.extended_types import (
 )
 from opentelemetry.util.genai.types import Error, LLMInvocation
 
-from .._exporters import otel_logs as _logs
+from .._otel_logs import otel_logs as _logs
 from . import _state
 from ._messages import (
     _TOOL_CALL_ID_PARAMS,

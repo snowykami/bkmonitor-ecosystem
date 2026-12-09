@@ -29,8 +29,9 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 import bkm_llm_sdk
 from bkm_llm_sdk import sdk as sdk_mod
-from bkm_llm_sdk._exporters import LoggerProvider, _append_http_signal_path, _resolve_headers
-from bkm_llm_sdk._exporters import otel_logs as _logs
+from bkm_llm_sdk._exporters import _append_http_signal_path, _resolve_headers
+from bkm_llm_sdk._otel_logs import LoggerProvider
+from bkm_llm_sdk._otel_logs import otel_logs as _logs
 from bkm_llm_sdk.normalizer import BkGenAiSpanExporter, normalize_attributes
 
 
@@ -224,12 +225,19 @@ def test_traces_logs_metrics_grouped_config_and_batch_size() -> None:
             # Metrics initialized even when OTEL_METRICS_EXPORTER=none
             mp = metrics.get_meter_provider()
             assert isinstance(mp, MeterProvider)
-            reader = mp._metric_readers[0]  # type: ignore[attr-defined]
+            readers = getattr(mp, "_metric_readers", None) or mp._sdk_config.metric_readers  # type: ignore[attr-defined]
+            reader = readers[0]
             assert isinstance(reader, PeriodicExportingMetricReader)
             m_exp = reader._exporter
             assert m_exp._endpoint == "http://127.0.0.1:4318/v1/metrics"  # type: ignore[attr-defined]
-            assert m_exp._client._headers.get("x-bk-token") == "tok-m"  # type: ignore[attr-defined]
-            assert m_exp._client._headers.get("x-route") == "staging"  # type: ignore[attr-defined]
+
+            def _exp_headers(exp: object) -> dict[str, str]:
+                client = getattr(exp, "_client", None)
+                raw = client._headers if client is not None else exp._session.headers  # type: ignore[attr-defined]
+                return {k.lower(): v for k, v in raw.items()}
+
+            assert _exp_headers(m_exp).get("x-bk-token") == "tok-m"
+            assert _exp_headers(m_exp).get("x-route") == "staging"
 
             # Logs initialized and pointing to /v1/logs
             lp = _logs.get_logger_provider()
@@ -237,7 +245,7 @@ def test_traces_logs_metrics_grouped_config_and_batch_size() -> None:
             l_proc = lp._multi_log_record_processor._log_record_processors[0]  # type: ignore[attr-defined]
             l_exp = l_proc._batch_processor._exporter  # type: ignore[attr-defined]
             assert l_exp._endpoint == "http://127.0.0.1:4318/v1/logs"  # type: ignore[attr-defined]
-            assert l_exp._client._headers.get("x-bk-token") == "tok-m"  # type: ignore[attr-defined]
+            assert _exp_headers(l_exp).get("x-bk-token") == "tok-m"
         finally:
             bkm_llm_sdk.shutdown()
 
